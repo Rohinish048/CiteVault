@@ -51,6 +51,7 @@ export function MarkdownRenderer({
 
   // 1. Convert complete tags into internal [[citation:chunkId:index]] markers
   // 2. Strip malformed, partial, or unclosed [cite:... tags so raw chunk IDs never leak into the UI
+  // 3. Normalize HTML <br> variants into an internal [[br]] marker so table cells break cleanly without rehype-raw
   const processedContent = content
     .replace(
       /\[cite:([a-zA-Z0-9_-]+):([a-zA-Z0-9_-]+):([0-9]+)\]/g,
@@ -60,16 +61,23 @@ export function MarkdownRenderer({
     )
     .replace(/\[cite:[^\]]*$/g, "")
     .replace(/\[cite:[^\]]+\]/g, "")
-    .replace(/\[cite:[a-zA-Z0-9_:-]+/g, "");
+    .replace(/\[cite:[a-zA-Z0-9_:-]+/g, "")
+    .replace(/<br\s*\/?>/gi, "[[br]]");
 
-  // Reusable helper so citations render as clickable badges in paragraphs, lists, bold text, and tables
+  // Reusable helper so citations and line breaks render properly in paragraphs, lists, bold text, and tables
   function renderWithCitations(children: React.ReactNode): React.ReactNode {
     return React.Children.map(children, (child) => {
       if (typeof child !== "string") return child;
 
-      const parts = child.split(/(\[\[citation:[a-zA-Z0-9_-]+:[0-9]+\]\])/g);
+      const parts = child.split(
+        /(\[\[citation:[a-zA-Z0-9_-]+:[0-9]+\]\]|\[\[br\]\])/g
+      );
 
       return parts.map((part, i) => {
+        if (part === "[[br]]") {
+          return <br key={`br-${i}`} />;
+        }
+
         const citeMatch = part.match(
           /\[\[citation:([a-zA-Z0-9_-]+):([0-9]+)\]\]/
         );
