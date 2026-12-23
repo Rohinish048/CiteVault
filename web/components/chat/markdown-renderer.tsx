@@ -49,13 +49,18 @@ export function MarkdownRenderer({
     }
   }
 
-  // Convert tags into internal [[citation:chunkId:index]] markers
-  const processedContent = content.replace(
-    /\[cite:([a-zA-Z0-9_-]+):([a-zA-Z0-9_-]+):([0-9]+)\]/g,
-    (_, _docId, chunkId, citationIndex) => {
-      return `[[citation:${chunkId}:${citationIndex}]]`;
-    }
-  );
+  // 1. Convert complete tags into internal [[citation:chunkId:index]] markers
+  // 2. Strip malformed, partial, or unclosed [cite:... tags so raw chunk IDs never leak into the UI
+  const processedContent = content
+    .replace(
+      /\[cite:([a-zA-Z0-9_-]+):([a-zA-Z0-9_-]+):([0-9]+)\]/g,
+      (_, _docId, chunkId, citationIndex) => {
+        return `[[citation:${chunkId}:${citationIndex}]]`;
+      }
+    )
+    .replace(/\[cite:[^\]]*$/g, "")
+    .replace(/\[cite:[^\]]+\]/g, "")
+    .replace(/\[cite:[a-zA-Z0-9_:-]+/g, "");
 
   // Reusable helper so citations render as clickable badges in paragraphs, lists, bold text, and tables
   function renderWithCitations(children: React.ReactNode): React.ReactNode {
