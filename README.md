@@ -8,7 +8,7 @@
 
 ## Live Preview & Screenshots
 
-- **Interactive Demo:** [https://citevault-ai.vercel.app/](https://citevault-ai.vercel.app/)
+- **Interactive Demo:** [https://citevault-ai.vercel.app](https://citevault-ai.vercel.app)
 - **Core Stack:** Next.js 16 (App Router) · React 19 · Prisma 7 · Neon PostgreSQL · Pinecone (1024-dim) · Cohere · Groq
 
 | Grounded Answer & Clickable Citations | Out-of-Scope Abstention (Hallucination Guard) |
