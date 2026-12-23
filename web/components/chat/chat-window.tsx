@@ -535,7 +535,7 @@ export default function ChatWindow({ chatId }: ChatWindowProps) {
               <Sparkles className="h-3 w-3 text-primary" />
               Grounded with Hybrid RRF + Cohere Cross-Encoder Rerank
             </span>
-            <span>GPT-OSS 120B</span>
+            <span>GPT-OSS 120B · Gemini Flash-Lite fallback</span>
           </div>
         </div>
       </div>
