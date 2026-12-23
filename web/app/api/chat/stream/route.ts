@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
         const rerankedChunks = await rerankChunks(
           rawMessage,
           multiQueryResult.chunks,
-          { topN: 6, scoreThreshold: 0.15 }
+          { topN: 6, scoreThreshold: 0.10 }
         );
         const rerankMs = Date.now() - rerankStart;
 
