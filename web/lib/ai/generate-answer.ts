@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ai, convertMessagesToGenAI, GEMINI_MODEL, retryWithBackoff } from "@/lib/ai/gemini";
+import { generateWithFallback } from "@/lib/ai/gemini";
 
 export async function generateAnswer(
   question: string,
@@ -34,21 +34,13 @@ ${question}
     },
   ];
 
-  const { systemInstruction, contents } = convertMessagesToGenAI(messages);
-
-  const completion = await retryWithBackoff(() =>
-    ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.2,
-        maxOutputTokens: 1000,
-      },
-    })
+ const { text: answer } = await generateWithFallback(
+    messages as { role: "system" | "user" | "assistant"; content: string }[],
+    {
+      temperature: 0.2,
+      maxTokens: 2048,
+    }
   );
-
-  const answer = completion.text;
 
   if (!answer) {
     throw new Error("Failed to generate AI answer");

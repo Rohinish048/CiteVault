@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { retrieveWithQueryExpansion } from "@/lib/rag/reasoning/multi-query-retriever";
 import { rerankChunks } from "@/lib/rag/reranking/cohere-reranker";
 import { buildGroundedContext } from "@/lib/rag/reasoning/context-builder";
-import { ai, convertMessagesToGenAI, GEMINI_MODEL, retryWithBackoff } from "@/lib/ai/gemini";
+import { streamWithFallback } from "@/lib/ai/gemini";
 import { SYSTEM_PROMPT_RAG } from "@/lib/rag/pipeline/rag-engine";
 
 export const dynamic = "force-dynamic";
@@ -142,28 +142,16 @@ export async function POST(req: NextRequest) {
           },
         ];
 
-        const { systemInstruction, contents } = convertMessagesToGenAI(messages);
-
         let fullAnswer = "";
+        let modelUsed = "";
 
-        const stream = await retryWithBackoff(() =>
-          ai.models.generateContentStream({
-            model: GEMINI_MODEL,
-            contents,
-            config: {
-              systemInstruction,
-              temperature: 0.15,
-              maxOutputTokens: 1400,
-            },
-          })
-        );
-
-        for await (const chunk of stream) {
-          const token = chunk.text || "";
-          if (token) {
-            fullAnswer += token;
-            sendEvent("token", { token });
-          }
+        for await (const { token, model } of streamWithFallback(messages, {
+          temperature: 0.15,
+          maxTokens: 2500,
+        })) {
+          fullAnswer += token;
+          modelUsed = model;
+          sendEvent("token", { token });
         }
 
         const generationMs = Date.now() - genStart;
@@ -213,7 +201,7 @@ export async function POST(req: NextRequest) {
             totalMs,
             chunksRetrieved: multiQueryResult.chunks.length,
             chunksReranked: rerankedChunks.length,
-            model: "gemini-flash-latest",
+            model: modelUsed || "unknown",
             success: true,
           },
         }).catch((e) => console.error("[Pipeline Telemetry Error]", e));
