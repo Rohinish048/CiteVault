@@ -1,6 +1,6 @@
 # CiteVault — Verifiable AI Knowledge Base & RAG Platform
 
-**CiteVault** is a full-stack Retrieval-Augmented Generation (RAG) document chat and knowledge management platform designed to answer strictly with proof. It combines hierarchical parent-child chunking, hybrid dense + sparse retrieval with Reciprocal Rank Fusion (RRF), Cohere cross-encoder reranking, and Groq-powered streaming synthesis (`openai/gpt-oss-120b`)—backed by claim-level `[1]` citation badges, automated RAG Triad evaluation, and real-time pipeline telemetry.
+**CiteVault** is a full-stack Retrieval-Augmented Generation (RAG) document chat and knowledge management platform designed to answer strictly with proof. It combines hierarchical parent-child chunking, hybrid dense + sparse retrieval with Reciprocal Rank Fusion (RRF), Cohere cross-encoder reranking, and Groq-powered streaming synthesis (`openai/gpt-oss-120b`) with automatic Gemini Flash-Lite (`gemini-3.5-flash-lite`) fallback—backed by claim-level `[1]` citation badges, automated RAG Triad evaluation, and real-time pipeline telemetry.
 
 > **Scope Note:** CiteVault is an AI-assisted document retrieval, synthesis, and study tool. Generated answers are grounded in uploaded workspace documents and abstain when supporting evidence is insufficient; they should still be verified against the original source drawer for high-stakes decisions.
 
@@ -9,7 +9,7 @@
 ## Live Preview & Screenshots
 
 - **Interactive Demo:** [https://citevault-ai.vercel.app](https://citevault-ai.vercel.app)
-- **Core Stack:** Next.js 16 (App Router) · React 19 · Prisma 7 · Neon PostgreSQL · Pinecone (1024-dim) · Cohere · Groq
+- **Core Stack:** Next.js 16 (App Router) · React 19 · Prisma 7 · Neon PostgreSQL · Pinecone (1024-dim) · Cohere · Groq · Gemini Fallback
 
 | Grounded Answer & Clickable Citations | Out-of-Scope Abstention (Hallucination Guard) |
 | :---: | :---: |
@@ -22,6 +22,24 @@
 | AI Study Suite & Parent-Child Chunk Inspector | Key Takeaways, Action Items & Context Chunks |
 | :---: | :---: |
 | ![Document detail page with insights and chunks](./assets/document-insights-chunks.png) | ![Key takeaways and action items view](./assets/takeaways-and-actions.png) |
+
+### Interactive Citation Verification Drawer
+
+Clicking any inline `[1]` badge or grounded source pill opens the slide-over drawer showing the exact source file, page number, chunk ID, matched snippet, and expanded surrounding context.
+
+![Interactive Citation Verification Drawer showing Chunk #10 and surrounding context](./assets/citation-drawer.png)
+
+### Complex 4-Part Multi-Topic Synthesis & Partial Abstention
+
+When given a dense multi-part question where only some themes exist in the retrieved chunks, CiteVault structures the comparison into a clean Markdown table, renders multi-line bullet points inside table cells, synthesizes what the document supports, and explicitly flags the missing theme instead of fabricating an answer.
+
+| Part 1: Structured Table & Partial Abstention | Part 2: Clean Table Breaks & Cross-Theme Synthesis |
+| :---: | :---: |
+| ![4-part multi-topic question table with inline citation badges](./assets/multi-topic-table.png) | ![Cleanly formatted multi-line table cell and synthesis section](./assets/multi-topic-synthesis.png) |
+
+| Part 3: Bottom Line & Grounded Source Pills |
+| :---: |
+| ![Final bottom line summary and 3 grounded source pills with scores](./assets/multi-topic-sources.png) |
 
 ---
 
@@ -57,7 +75,7 @@ CiteVault/
 │   │   ├── insights/               # Multi-document comparison workbench
 │   │   └── ui/                     # Reusable UI primitives
 │   ├── lib/
-│   │   ├── ai/                     # Groq & LLM client configuration
+│   │   ├── ai/                     # Groq & Gemini fallback LLM client configuration
 │   │   ├── prisma.ts               # Prisma 7 client (@prisma/adapter-pg)
 │   │   ├── pinecone.ts             # Pinecone serverless index client
 │   │   └── rag/                    # Modular RAG engine
@@ -103,7 +121,7 @@ flowchart TD
         Rerank["Cohere rerank-v3.5\nCross-Encoder Filter"]
         Abstain{"Relevant Chunks > 0?"}
         Refuse["Grounded Abstention\n('Couldn't find enough information')"]
-        LLM["Groq openai/gpt-oss-120b\nStreaming Synthesis (SSE)"]
+        LLM["Groq openai/gpt-oss-120b\n(Gemini Flash-Lite Fallback)\nStreaming Synthesis (SSE)"]
         Render["MarkdownRenderer\nClickable [1] Badges + Citation Drawer"]
         Obs["Observability & RAG Triad Logs\n(Latency • Tokens • Groundedness)"]
     end
@@ -130,15 +148,15 @@ flowchart TD
 ## Key Capabilities
 
 ### 1. Grounded Chat & Claim-Level Citations
-- **Inline Citation Parsing:** Responses tag claims with structured chunk references that `MarkdownRenderer` parses into clickable `[1]` badges across paragraphs, lists, bolded text, emphasis, and tables.
-- **Source Verification Drawer:** Clicking any `[1]` badge or grounded source pill (e.g., `sample doc.pdf 65%`) opens the **Citation Drawer** with the exact matched chunk, page reference, and relevance score.
-- **Abstention by Design:** When Cohere `rerank-v3.5` filters candidate chunks down to zero, the assistant explicitly refuses to answer instead of fabricating claims.
+- **Inline Citation Parsing:** Responses tag claims with structured chunk references that `MarkdownRenderer` parses into clickable `[1]` badges across paragraphs, lists, bolded text, emphasis, and tables—while also safely normalizing `<br>` tags into clean line breaks inside Markdown table cells without raw HTML parsing.
+- **Source Verification Drawer:** Clicking any `[1]` badge or grounded source pill (e.g., `sample doc.pdf 65%`) opens the **Citation Drawer** displaying the exact source document, page number, chunk ID (e.g., `Chunk #10`), matched text snippet, and expanded surrounding context.
+- **Abstention & Partial Abstention by Design:** When Cohere `rerank-v3.5` filters candidate chunks down to zero, the assistant explicitly refuses to answer instead of fabricating claims. On multi-part questions where only a subset of themes is grounded in the retrieved chunks, it synthesizes the supported themes and clearly flags any missing topic.
 - **SSE Streaming & Regenerate:** Live status indicators (*"Synthesizing grounded answer..."*) and token streaming over Server-Sent Events (`/api/chat/stream`), plus one-click response regeneration.
 
 ### 2. Two-Stage Hybrid Retrieval Pipeline
 - **Hierarchical Parent-Child Indexing:** Small child chunks (~500 tokens) optimize semantic recall during vector search, while larger parent blocks (~1800 tokens) supply full surrounding context to the LLM.
 - **Hybrid RRF Fusion:** Runs Pinecone dense vector search and PostgreSQL sparse full-text search in parallel, combining rankings with Reciprocal Rank Fusion.
-- **Cross-Encoder Reranking:** `rerank-v3.5` rescores fused candidates to suppress low-signal or off-topic chunks before context assembly.
+- **Cross-Encoder Reranking:** `rerank-v3.5` rescores fused candidates (tuned with `scoreThreshold: 0.10` and `topN: 6`) to balance precision with multi-topic synthesis before context assembly.
 
 ### 3. Document Intelligence & Study Suite
 - **Executive Summary & Overview:** Auto-generated high-level summaries and topic pills per uploaded document.
@@ -147,7 +165,7 @@ flowchart TD
 
 ### 4. Evaluation, Observability & Multi-Tenant Security
 - **RAG Triad Benchmarks (`/dashboard/evaluation`):** Evaluates Faithfulness, Answer Relevance, and Context Precision across test queries.
-- **Pipeline Telemetry:** Tracks latency across embedding, hybrid retrieval, reranking, and generation phases alongside token counts.
+- **Dual-Provider Resilience & Telemetry:** Primary inference runs on Groq (`openai/gpt-oss-120b`) with automated fallback to Gemini (`gemini-3.5-flash-lite`) during rate limits or outages, logging latency, token counts, and the active model.
 - **Workspace Isolation:** Clerk authentication isolates user workspaces, documents, chat histories, favorites, and soft-deleted trash items.
 
 ---
@@ -158,13 +176,13 @@ flowchart TD
 | :--- | :--- |
 | **Framework** | Next.js 16 (App Router, Server Actions, SSE Route Handlers) |
 | **Frontend UI** | React 19, TypeScript, Tailwind CSS v4, Lucide React |
-| **Markdown & Citations** | `react-markdown`, `remark-gfm`, custom `MarkdownRenderer` badge parser |
+| **Markdown & Citations** | `react-markdown`, `remark-gfm`, custom `MarkdownRenderer` badge & line-break parser |
 | **Authentication** | Clerk (`@clerk/nextjs`) |
 | **Database & ORM** | Neon PostgreSQL, Prisma 7 (`@prisma/adapter-pg`) |
 | **Vector Database** | Pinecone Serverless (1024-dimension cosine index) |
 | **File Storage** | Vercel Blob |
 | **Embeddings & Reranking** | Cohere `embed-english-v3.0` (1024-dim) & `rerank-v3.5` |
-| **LLM Inference** | Groq (`openai/gpt-oss-120b`) |
+| **LLM Inference** | Groq (`openai/gpt-oss-120b`) primary · Gemini (`gemini-3.5-flash-lite`) fallback |
 | **Document Parsing** | `unpdf` |
 
 ---
@@ -173,12 +191,12 @@ flowchart TD
 
 ### Prerequisites
 - Node.js 18.18+ (20+ recommended)
-- Accounts & API keys for **Neon PostgreSQL**, **Clerk**, **Pinecone** (1024-dim, `cosine` metric), **Cohere**, **Groq**, and **Vercel Blob**
+- Accounts & API keys for **Neon PostgreSQL**, **Clerk**, **Pinecone** (1024-dim, `cosine` metric), **Cohere**, **Groq**, **Gemini** (optional fallback), and **Vercel Blob**
 
 ### 1. Clone & Install
 
 ```bash
-git clone [https://github.com/Rohinish048/CiteVault.git](https://github.com/Rohinish048/CiteVault.git)
+git clone https://github.com/Rohinish048/CiteVault.git
 cd CiteVault/web
 npm install
 ```
@@ -206,12 +224,13 @@ BLOB_STORE_ID=store_...
 
 # AI, Embeddings & Reranking
 GROQ_API_KEY=gsk_...
+GEMINI_API_KEY=...
 COHERE_API_KEY=...
 
 # Vector Database (Pinecone — 1024 dimensions, cosine)
 PINECONE_API_KEY=pcsk_...
 PINECONE_INDEX_NAME=your-index-name
-PINECONE_HOST=[https://your-index-host.pinecone.io](https://your-index-host.pinecone.io)
+PINECONE_HOST=https://your-index-host.pinecone.io
 ```
 
 ### 3. Push Schema & Start Dev Server
