@@ -49,7 +49,7 @@ CiteVault is organized as a two-service monorepo separating the Next.js user-fac
 
 ```text
 CiteVault/
-├── workspace/                  # Next.js 16 application & user-facing platform (Vercel)
+├── vault-core/                 # Next.js 16 application & user-facing platform (Vercel)
 │   ├── actions/                # Server Actions & workflow mutations
 │   ├── app/                    # App Router pages & streaming API routes
 │   ├── components/             # Interactive chat, citation & dashboard UI
