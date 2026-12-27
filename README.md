@@ -45,54 +45,24 @@ When given a dense multi-part question where only some themes exist in the retri
 
 ## Repository Layout
 
+CiteVault is organized as a two-service monorepo separating the Next.js user-facing platform from the Python RAG retrieval and evaluation service.
+
 ```text
 CiteVault/
-├── web/                            # Next.js 16 App Router application (Vercel Root Directory)
-│   ├── actions/                    # Server Actions
-│   │   ├── chat/                   # Chat sessions, message history, regenerate & citation lookup
-│   │   ├── documents/              # Ingestion, chunking, indexing & AI insights generation
-│   │   ├── evaluation/             # RAG Triad benchmark execution & scoring
-│   │   ├── observability/          # Pipeline latency & query telemetry
-│   │   └── users.ts                # Clerk user-to-Postgres synchronization
-│   ├── app/
-│   │   ├── (auth)/                 # Clerk sign-in & sign-up routes
-│   │   ├── api/chat/stream/        # SSE streaming endpoint for grounded RAG chat
-│   │   ├── dashboard/
-│   │   │   ├── chat/               # Interactive chat window & citation verification drawer
-│   │   │   ├── documents/          # Library, chunk inspector, summary, takeaways & quiz tabs
-│   │   │   ├── evaluation/         # RAG Triad benchmarks & quality logs
-│   │   │   ├── favorites/          # Bookmarked documents
-│   │   │   ├── search/             # Hybrid vector + keyword explorer
-│   │   │   ├── trash/              # Soft-delete recovery
-│   │   │   └── page.tsx            # Overview & usage dashboard
-│   │   ├── layout.tsx
-│   │   └── page.tsx
-│   ├── components/
-│   │   ├── chat/                   # ChatWindow, MarkdownRenderer (citation badges), CitationDrawer
-│   │   ├── dashboard/              # Sidebar, Header, MobileNav
-│   │   ├── documents/              # Upload box, document cards, chunk & study suite panels
-│   │   ├── evaluation/             # Metrics visualizer & benchmark views
-│   │   ├── insights/               # Multi-document comparison workbench
-│   │   └── ui/                     # Reusable UI primitives
-│   ├── lib/
-│   │   ├── ai/                     # Groq & Gemini fallback LLM client configuration
-│   │   ├── prisma.ts               # Prisma 7 client (@prisma/adapter-pg)
-│   │   ├── pinecone.ts             # Pinecone serverless index client
-│   │   └── rag/                    # Modular RAG engine
-│   │       ├── chunking/           # Hierarchical parent-child & recursive splitters
-│   │       ├── embeddings/         # Batched Cohere embed-english-v3.0 embedder
-│   │       ├── evaluation/         # Faithfulness, relevance & precision judges
-│   │       ├── ingestion/          # Text cleaner & unpdf multi-page extractor
-│   │       ├── observability/      # Latency & token telemetry logger
-│   │       ├── pipeline/           # End-to-end RAG execution orchestrator
-│   │       ├── reasoning/          # Query analyzer, multi-query expansion & synthesis
-│   │       ├── reranking/          # Cohere rerank-v3.5 cross-encoder
-│   │       ├── retrieval/          # Dense (Pinecone), sparse (Postgres) & RRF fusion
-│   │       └── tools/              # Executive summaries, study guides, flashcards & quizzes
-│   └── prisma/
-│       └── schema.prisma           # Workspaces, Documents, Chunks, Chats, Evals, Logs
-├── assets/                         # README screenshots
-├── .gitignore                      # Root safety-net ignore rules
+├── web/                        # Next.js 16 application & user-facing platform (Vercel)
+│   ├── actions/                # Server Actions & workflow mutations
+│   ├── app/                    # App Router pages & streaming API routes
+│   ├── components/             # Interactive chat, citation & dashboard UI
+│   ├── lib/                    # RAG pipeline, AI clients & data adapters
+│   └── prisma/                 # Database schema & ORM configuration
+│
+├── rag-agent/                  # Python FastAPI retrieval & evaluation service
+│   └── api/
+│       ├── routers/            # Health & RAG service endpoints
+│       └── services/           # Retrieval & RAGAS evaluation modules
+│
+├── assets/                     # README screenshots
+├── .gitignore                  # Root safety-net ignore rules
 └── README.md
 ```
 
@@ -196,7 +166,7 @@ flowchart TD
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/Rohinish048/CiteVault.git
+git clone [https://github.com/Rohinish048/CiteVault.git](https://github.com/Rohinish048/CiteVault.git)
 cd CiteVault/web
 npm install
 ```
@@ -230,7 +200,7 @@ COHERE_API_KEY=...
 # Vector Database (Pinecone — 1024 dimensions, cosine)
 PINECONE_API_KEY=pcsk_...
 PINECONE_INDEX_NAME=your-index-name
-PINECONE_HOST=https://your-index-host.pinecone.io
+PINECONE_HOST=[https://your-index-host.pinecone.io](https://your-index-host.pinecone.io)
 ```
 
 ### 3. Push Schema & Start Dev Server
