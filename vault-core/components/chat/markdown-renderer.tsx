@@ -53,15 +53,23 @@ export function MarkdownRenderer({
   // 2. Strip malformed, partial, or unclosed [cite:... tags so raw chunk IDs never leak into the UI
   // 3. Normalize HTML <br> variants into an internal [[br]] marker so table cells break cleanly without rehype-raw
   const processedContent = content
+    // 1. Normalize full-width & CJK brackets + escaped brackets into standard [ ]
+    .replace(/\\\[/g, "[")
+    .replace(/\\\]/g, "]")
+    .replace(/[【［「《〈]/g, "[")
+    .replace(/[】］」》〉]/g, "]")
+    // 2. Convert valid (allowing optional spaces) into internal markers
     .replace(
-      /\[cite:([a-zA-Z0-9_-]+):([a-zA-Z0-9_-]+):([0-9]+)\]/g,
+      /\[\s*cite\s*:\s*([a-zA-Z0-9_-]+)\s*:\s*([a-zA-Z0-9_-]+)\s*:\s*([0-9]+)\s*\]/gi,
       (_, _docId, chunkId, citationIndex) => {
         return `[[citation:${chunkId}:${citationIndex}]]`;
       }
     )
-    .replace(/\[cite:[^\]]*$/g, "")
-    .replace(/\[cite:[^\]]+\]/g, "")
-    .replace(/\[cite:[a-zA-Z0-9_:-]+/g, "")
+    // 3. Strip any malformed, partial, or unclosed [cite:... fragments (streaming or unexpected LLM format)
+    .replace(/\[\s*cite\s*:[^\]]*$/gi, "")
+    .replace(/\[\s*cite\s*:[^\]]+\]/gi, "")
+    .replace(/\[\s*cite\s*:[a-zA-Z0-9_:\-\s,]+/gi, "")
+    // 4. Preserve clean <br> tags in tables
     .replace(/<br\s*\/?>/gi, "[[br]]");
 
   // Reusable helper so citations and line breaks render properly in paragraphs, lists, bold text, and tables
